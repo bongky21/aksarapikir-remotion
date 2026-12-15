@@ -10,6 +10,13 @@
 # Normal Bedjo flow: update render-request.json and push it. The push trigger
 # below starts the render; no Actions-tab click is required. Manual dispatch
 # remains available as a fallback.
+#
+# v2 (2026-12-15): after stitching, the final MP4 is also published as a
+# GitHub Release asset on this public repository, using only the built-in
+# GITHUB_TOKEN (no extra credentials, no paid step). Release assets on a
+# public repo download without a GitHub login, so Bedjo can fetch the MP4,
+# run ffprobe/QA locally, and archive it to Google Drive. The Actions
+# artifact is still uploaded as before.
 
 name: AksaraPikir cloud render
 
@@ -265,8 +272,15 @@ jobs:
     needs: [plan, chunk]
     if: needs.plan.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
+    # Only this job may write: it creates the GitHub Release that carries the
+    # final MP4. Plan/chunk jobs stay read-only (top-level permissions).
+    permissions:
+      contents: write
     outputs:
       artifact: ${{ steps.name.outputs.artifact }}
+      release-tag: ${{ steps.publish.outputs.tag }}
+      release-asset: ${{ steps.publish.outputs.asset }}
+      release-url: ${{ steps.publish.outputs.url }}
     steps:
       - id: name
         env:
@@ -316,6 +330,42 @@ jobs:
           name: ${{ steps.name.outputs.artifact }}
           path: final/${{ steps.name.outputs.file }}
           compression-level: 0
+      - name: Publish MP4 as GitHub Release asset (download without login)
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILE: ${{ steps.name.outputs.file }}
+          COMP: ${{ needs.plan.outputs.composition }}
+          TOTAL: ${{ needs.plan.outputs.total }}
+          FPS: ${{ needs.plan.outputs.fps }}
+          SIZE: ${{ needs.plan.outputs.size }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          date_stamp=$(date -u +%Y%m%d)
+          safe_comp=$(printf '%s' "$COMP" | tr '/\\:*?"<>| ' '________')
+          asset="${safe_comp}-${date_stamp}-run${RUN_NUMBER}.mp4"
+          tag="render-${safe_comp}-run${RUN_NUMBER}-attempt${RUN_ATTEMPT}"
+          cp "final/$FILE" "$asset"
+          notes=$(printf 'AksaraPikir cloud render\n\n- Composition: %s (%s, %s fps)\n- Frames: %s\n- Run: %s\n- Asset downloads without a GitHub login (public repository).\n' \
+            "$COMP" "$SIZE" "$FPS" "$TOTAL" "$RUN_URL")
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" "$asset" --clobber
+          else
+            gh release create "$tag" "$asset" \
+              --title "Render $COMP $date_stamp run $RUN_NUMBER" \
+              --notes "$notes" \
+              --target "$GITHUB_SHA"
+          fi
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${tag}/${asset}"
+          {
+            echo "tag=$tag"
+            echo "asset=$asset"
+            echo "url=$url"
+          } >> "$GITHUB_OUTPUT"
+          echo "Published: $url"
       - name: Summary
         env:
           FILE: ${{ steps.name.outputs.file }}
@@ -325,6 +375,7 @@ jobs:
           SIZE: ${{ needs.plan.outputs.size }}
           MATRIX: ${{ needs.plan.outputs.matrix }}
           COMP: ${{ needs.plan.outputs.composition }}
+          RELEASE_URL: ${{ steps.publish.outputs.url }}
         run: |
           secs=$(( $(date +%s) - STARTED ))
           chunks=$(echo "$MATRIX" | jq '.include | length')
@@ -339,5 +390,6 @@ jobs:
             echo "| Machines | $chunks in parallel |"
             echo "| Wall time | $((secs/60)) min $((secs%60)) s |"
             echo "| Output | \`$FILE\` ($mb MB), artifact \`${FILE%.mp4}\` |"
+            echo "| Download (no login) | $RELEASE_URL |"
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
