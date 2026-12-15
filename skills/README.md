@@ -36,5 +36,5 @@ Semua isi repo ini file teks (Markdown/YAML/JSON/Python kecil), total ±1,2 MB. 
 ## Cara pakai sewaktu-waktu
 
 - **Baca langsung:** buka file Markdown di repo ini (GitHub web atau clone lokal).
-- **Clone:** `git clone https://github.com/bongky21/aksarapikir-skills.git`
+- **Clone:** `git clone https://github.com/bongky21/aksarapikir-remotion.git` lalu buka folder `skills/` (repo terpisah belum bisa dibuat dari connector, 403 izin buat repo)
 - **Di mesin Bedjo:** salinan kerja ada di `~/workspace/aksarapikir-skills/`; file asli yang dipakai produksi tetap di lokasi asalnya (lihat MANIFEST) — repo ini salinan rapi, perbarui berkala dari file asli.
