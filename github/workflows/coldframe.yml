@@ -1,0 +1,343 @@
+# AksaraPikir distributed Remotion render on GitHub Actions.
+#
+# Adapted from coldframe's MIT-licensed reusable workflow
+# (https://github.com/Razee4315/coldframe), with one project-specific change:
+# binary render assets are not stored in this repository. The plan job can
+# download a pinned asset bundle from Google Drive before Remotion bundles the
+# project, so the bundle artifact carried to every chunk already contains
+# public/ assets. Code-only compositions need no asset bundle.
+#
+# Normal Bedjo flow: update render-request.json and push it. The push trigger
+# below starts the render; no Actions-tab click is required. Manual dispatch
+# remains available as a fallback.
+
+name: AksaraPikir cloud render
+
+"on":
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: Composition id (blank = render-request.json)
+        required: false
+        default: ""
+      chunks:
+        description: Parallel machines, 1-20 (blank = render-request.json)
+        required: false
+        default: ""
+      asset_drive_file_id:
+        description: Google Drive asset-bundle file id (blank = render-request.json)
+        required: false
+        default: ""
+      asset_sha256:
+        description: Expected asset-bundle SHA-256 (blank = render-request.json)
+        required: false
+        default: ""
+      output_name:
+        description: Output MP4 name (blank = render-request.json)
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths:
+      - render-request.json
+      - .github/workflows/coldframe.yml
+
+env:
+  FORCE_COLOR: "0"
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    outputs:
+      enabled: ${{ steps.config.outputs.enabled }}
+      composition: ${{ steps.config.outputs.composition }}
+      output-name: ${{ steps.config.outputs.output_name }}
+      gl: ${{ steps.config.outputs.gl }}
+      frame-timeout: ${{ steps.config.outputs.frame_timeout }}
+      chunk-timeout: ${{ steps.config.outputs.chunk_timeout }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      total: ${{ steps.plan.outputs.total }}
+      fps: ${{ steps.plan.outputs.fps }}
+      size: ${{ steps.plan.outputs.size }}
+      started: ${{ steps.plan.outputs.started }}
+    steps:
+      - id: clock
+        run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with: { lfs: true }
+      - name: Resolve render request
+        id: config
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_COMPOSITION: ${{ inputs.composition }}
+          INPUT_CHUNKS: ${{ inputs.chunks }}
+          INPUT_ASSET_ID: ${{ inputs.asset_drive_file_id }}
+          INPUT_ASSET_SHA: ${{ inputs.asset_sha256 }}
+          INPUT_OUTPUT: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          cfg=render-request.json
+          enabled=$(jq -r '.enabled // false' "$cfg")
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then enabled=true; fi
+          composition=${INPUT_COMPOSITION:-$(jq -r '.composition // ""' "$cfg")}
+          chunks=${INPUT_CHUNKS:-$(jq -r '.chunks // 8' "$cfg")}
+          min_frames=$(jq -r '.minFramesPerChunk // 60' "$cfg")
+          asset_id=${INPUT_ASSET_ID:-$(jq -r '.assetDriveFileId // ""' "$cfg")}
+          asset_sha=${INPUT_ASSET_SHA:-$(jq -r '.assetSha256 // ""' "$cfg")}
+          output_name=${INPUT_OUTPUT:-$(jq -r '.outputName // ""' "$cfg")}
+          gl=$(jq -r '.gl // "swangle"' "$cfg")
+          frame_timeout=$(jq -r '.frameTimeout // 120000' "$cfg")
+          chunk_timeout=$(jq -r '.chunkTimeout // 60' "$cfg")
+          if [ "$enabled" = "true" ] && [ -z "$composition" ]; then
+            echo "::error::render-request.json is enabled but composition is empty"
+            exit 1
+          fi
+          {
+            echo "enabled=$enabled"
+            echo "composition=$composition"
+            echo "chunks=$chunks"
+            echo "min_frames=$min_frames"
+            echo "asset_id=$asset_id"
+            echo "asset_sha=$asset_sha"
+            echo "output_name=$output_name"
+            echo "gl=$gl"
+            echo "frame_timeout=$frame_timeout"
+            echo "chunk_timeout=$chunk_timeout"
+          } >> "$GITHUB_OUTPUT"
+          echo "enabled=$enabled composition=$composition chunks=$chunks asset_bundle=$([ -n "$asset_id" ] && echo configured || echo none)"
+      - uses: actions/setup-node@v7
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install Chrome dependencies
+        if: steps.config.outputs.enabled == 'true'
+        run: &linuxdeps |
+          libs="libnss3 libdbus-1-3 libatk1.0-0t64 libatk-bridge2.0-0t64 libgbm1 libasound2t64
+            libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 libcups2t64
+            libpango-1.0-0 libcairo2 fonts-noto-color-emoji"
+          if dpkg -s $libs > /dev/null 2>&1; then echo "Chrome libraries already installed"; exit 0; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends $libs > /dev/null
+      - name: Download pinned render assets
+        if: steps.config.outputs.enabled == 'true' && steps.config.outputs.asset_id != ''
+        env:
+          ASSET_ID: ${{ steps.config.outputs.asset_id }}
+          ASSET_SHA: ${{ steps.config.outputs.asset_sha }}
+        run: |
+          set -euo pipefail
+          curl -L --fail --retry 3 --retry-delay 5 \
+            -o /tmp/aksarapikir-render-assets.zip \
+            "https://drive.usercontent.google.com/download?id=${ASSET_ID}&export=download&confirm=t"
+          if [ -n "$ASSET_SHA" ]; then
+            echo "${ASSET_SHA}  /tmp/aksarapikir-render-assets.zip" | sha256sum -c -
+          fi
+          python3 - <<'PY'
+          import pathlib, zipfile
+          archive = pathlib.Path('/tmp/aksarapikir-render-assets.zip')
+          with zipfile.ZipFile(archive) as z:
+              bad = []
+              for info in z.infolist():
+                  p = pathlib.PurePosixPath(info.filename)
+                  if p.is_absolute() or '..' in p.parts:
+                      bad.append(info.filename)
+              if bad:
+                  raise SystemExit(f'Unsafe asset paths: {bad}')
+              print(f'Asset bundle: {len(z.infolist())} entries')
+              z.extractall('.')
+          PY
+          find public -type f -printf '%s %p\n' | sort -nr | head -20
+      - name: Install project
+        if: steps.config.outputs.enabled == 'true'
+        run: &install |
+          npm ci --no-audit --no-fund
+          fix() {
+            [ -f "node_modules/$1/package.json" ] || return 0
+            [ -d "node_modules/$2" ] && return 0
+            v=$(node -p "require('./node_modules/$1/package.json').version")
+            echo "Adding missing $2@$v"; npm i --no-save --no-audit --no-fund "$2@$v"
+          }
+          fix @rspack/binding @rspack/binding-linux-x64-gnu
+          fix @remotion/renderer @remotion/compositor-linux-x64-gnu
+      - name: Bundle
+        if: steps.config.outputs.enabled == 'true'
+        run: npx remotion bundle --out-dir=coldframe-bundle
+      - name: Split frames
+        id: plan
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          COMPOSITION: ${{ steps.config.outputs.composition }}
+          CHUNKS: ${{ steps.config.outputs.chunks }}
+          MIN_FRAMES: ${{ steps.config.outputs.min_frames }}
+          GL: ${{ steps.config.outputs.gl }}
+          STARTED: ${{ steps.clock.outputs.started }}
+        run: |
+          node - <<'EOF'
+          const path = require("path");
+          const fs = require("fs");
+          const req = require("module").createRequire(path.resolve("package.json"));
+          const { selectComposition } = req("@remotion/renderer");
+          (async () => {
+            const comp = await selectComposition({
+              serveUrl: path.resolve("coldframe-bundle"),
+              id: process.env.COMPOSITION,
+              inputProps: {},
+              chromiumOptions: { gl: process.env.GL || null },
+            });
+            const total = comp.durationInFrames;
+            const want = Math.max(1, Math.min(20, Number(process.env.CHUNKS) || 1));
+            const n = Math.max(1, Math.min(want, Math.floor(total / Math.max(1, Number(process.env.MIN_FRAMES) || 1))));
+            const per = Math.ceil(total / n);
+            const include = [];
+            for (let i = 0, start = 0; start < total; i++, start += per) {
+              include.push({ index: String(i).padStart(2, "0"), start, end: Math.min(total, start + per) - 1 });
+            }
+            const out = [
+              `matrix=${JSON.stringify({ include })}`,
+              `total=${total}`,
+              `fps=${comp.fps}`,
+              `size=${comp.width}x${comp.height}`,
+              `started=${process.env.STARTED}`,
+            ];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out.join("\n") + "\n");
+            console.log(`${comp.id}: ${total} frames @ ${comp.fps} fps, ${comp.width}x${comp.height} -> ${include.length} chunks`);
+            console.table(include);
+          })().catch((e) => { console.error(e); process.exit(1); });
+          EOF
+      - uses: actions/upload-artifact@v7
+        if: steps.config.outputs.enabled == 'true'
+        with:
+          name: coldframe-bundle
+          path: coldframe-bundle
+          retention-days: 1
+          include-hidden-files: true
+
+  chunk:
+    name: Chunk ${{ matrix.index }} (${{ matrix.start }}-${{ matrix.end }})
+    needs: plan
+    if: needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ fromJSON(needs.plan.outputs.chunk-timeout) }}
+    strategy:
+      fail-fast: true
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { lfs: true }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install Chrome dependencies
+        run: *linuxdeps
+      - name: Install project
+        run: *install
+      - uses: actions/download-artifact@v8
+        with:
+          name: coldframe-bundle
+          path: coldframe-bundle
+      - name: Render
+        env:
+          COMPOSITION: ${{ needs.plan.outputs.composition }}
+          RANGE: ${{ matrix.start }}-${{ matrix.end }}
+          INDEX: ${{ matrix.index }}
+          GL: ${{ needs.plan.outputs.gl }}
+          FRAME_TIMEOUT: ${{ needs.plan.outputs.frame-timeout }}
+        run: |
+          mkdir -p coldframe-out
+          npx remotion render coldframe-bundle "$COMPOSITION" "coldframe-out/chunk-$INDEX.mkv" \
+            --codec=h264-mkv --audio-codec=pcm-16 --frames="$RANGE" --props='{}' \
+            --gl="$GL" --concurrency="100%" --timeout="$FRAME_TIMEOUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coldframe-part-${{ matrix.index }}
+          path: coldframe-out/*
+          retention-days: 1
+          compression-level: 0
+
+  stitch:
+    name: Stitch + deliver
+    needs: [plan, chunk]
+    if: needs.plan.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
+    steps:
+      - id: name
+        env:
+          OUT: ${{ needs.plan.outputs.output-name }}
+          COMP: ${{ needs.plan.outputs.composition }}
+          RUN: ${{ github.run_number }}
+        run: |
+          file="${OUT:-$COMP-$RUN}"
+          file="$(printf '%s' "${file%.mp4}" | tr '/\\:*?"<>|' '_').mp4"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          echo "artifact=${file%.mp4}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with: { lfs: false }
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install project
+        run: *install
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coldframe-part-*
+          path: ${{ github.workspace }}/parts
+          merge-multiple: true
+      - name: Join chunks and mux audio
+        env:
+          FILE: ${{ steps.name.outputs.file }}
+          TOTAL: ${{ needs.plan.outputs.total }}
+        run: |
+          set -euo pipefail
+          ffmpeg() { npx remotion ffmpeg "$@"; }
+          ffprobe() { npx remotion ffprobe "$@"; }
+          P="$GITHUB_WORKSPACE/parts"; F="$GITHUB_WORKSPACE/final"
+          ls -la "$P"
+          for f in "$P"/chunk-*.mkv; do echo "file '$f'"; done | sort > list.txt
+          ffmpeg -hide_banner -loglevel error -y -f concat -safe 0 -i list.txt -c copy joined.mkv
+          mkdir -p "$F"
+          ffmpeg -hide_banner -loglevel error -y -i joined.mkv -map 0:v:0 -map "0:a:0?" \
+            -c:v copy -c:a aac -b:a 320k -movflags +faststart "$F/$FILE"
+          rm -f joined.mkv list.txt
+          frames=$(ffprobe -v error -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of default=nw=1:nk=1 "$F/$FILE" | tr -dc 0-9)
+          echo "Frames in output: $frames (expected $TOTAL)"
+          if [ "$frames" != "$TOTAL" ]; then echo "::error::Frame count mismatch: $frames != $TOTAL"; exit 1; fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.name.outputs.artifact }}
+          path: final/${{ steps.name.outputs.file }}
+          compression-level: 0
+      - name: Summary
+        env:
+          FILE: ${{ steps.name.outputs.file }}
+          STARTED: ${{ needs.plan.outputs.started }}
+          TOTAL: ${{ needs.plan.outputs.total }}
+          FPS: ${{ needs.plan.outputs.fps }}
+          SIZE: ${{ needs.plan.outputs.size }}
+          MATRIX: ${{ needs.plan.outputs.matrix }}
+          COMP: ${{ needs.plan.outputs.composition }}
+        run: |
+          secs=$(( $(date +%s) - STARTED ))
+          chunks=$(echo "$MATRIX" | jq '.include | length')
+          mb=$(du -m "final/$FILE" | cut -f1)
+          {
+            echo "## AksaraPikir cloud render finished"
+            echo
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Composition | \`$COMP\` ($SIZE, $FPS fps) |"
+            echo "| Frames | $TOTAL ($(awk "BEGIN{printf \"%.1f\", $TOTAL/$FPS}") s of video) |"
+            echo "| Machines | $chunks in parallel |"
+            echo "| Wall time | $((secs/60)) min $((secs%60)) s |"
+            echo "| Output | \`$FILE\` ($mb MB), artifact \`${FILE%.mp4}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
