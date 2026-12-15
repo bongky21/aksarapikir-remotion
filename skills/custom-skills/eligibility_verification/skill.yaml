@@ -1,0 +1,23 @@
+name: eligibility_verification
+title: Verify eligibility against the official source
+description: Check whether the user qualifies for a job, civil service formation, scholarship, admission or similar opportunity against the official announcement before stating eligibility or exclusion.
+category: Work and knowledge
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:assistant-msg-b22d3087-115a-4394-b350-6bbe9e0c8460
+  - message:assistant-msg-0c068498-cffa-48a3-ac1d-8e7613da7e4d
+  - message:ed387274-4b56-40f2-be20-7cae8b72ffac
+  - message:assistant-msg-5138c058-a35e-4b79-bf74-5fc1ba11c916
+  - message:d184333d-75e9-4b00-9fa5-9919348c79a2
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: In 14 days after install, every eligibility or exclusion statement about a job, formation, scholarship or admission cites the official announcement or listing, no exclusion is stated from a secondary summary alone, and no user correction shows a missed eligible option.
+    window_days: 14
+  needs_review: false
+  rationale: 'On 2026-12-01 the assistant told Reisy that BPS Statistisi was not for her because S1 Manajemen was not in the degree list it quoted from a news summary, while the user supplied SSCASN screenshot showed S-1 MANAJEMEN listed for BPS Statistisi Ahli Pertama Provinsi Jawa Timur with 751 UMUM formations, and the assistant admitted the quoted list was incomplete. The error nearly excluded Reisy from her strongest CPNS candidate and flipped her focus from KemenHAM to BPS only after she supplied the primary source. No existing skill covers this: skill_search for eligibility verification, CPNS and official-source checks returned no matching skill. The two terminal tool failures in the window carry no detail pointing to an instruction fix, and the deterministic repeated-handoff-suppression hypotheses were rejected again as healthy background-loop operation with zero failures.'
+  review_after: 2026-12-15T05:58:07.286017+00:00
+  reviewed_at: 2026-12-01T05:58:07.286017+00:00
+  run_id: sirun_e5559fa17bf34e21bddf97d3577874ea

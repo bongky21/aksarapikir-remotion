@@ -1,0 +1,27 @@
+name: product_photo_rendering
+title: Product photo rendering
+description: Render realistic product photos from a real product reference while keeping the product identical, the scene believable, and the background clean.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:6297d158-e30a-4b64-8521-24536ea000a1
+  - message:e792cc74-6ac6-409f-b3d6-365a9e47b251
+  - message:24dcf87b-d987-4318-818f-6df7c1875677
+  - message:346343b6-0920-4c45-9462-aef8c4b26562
+  - message:99ab2654-fee5-430d-9ec4-3bd9ecbbc7ed
+  - message:5dcc26f5-af94-4a2a-8f56-244de573cf27
+  - message:assistant-msg-547bc32a-1707-47a4-a2dc-8c31ecbe5713
+  - message:assistant-msg-f1c42029-34eb-4684-a0b7-bab2c8399850
+  - message:assistant-msg-76b0c324-d85f-45df-8206-39afb3d862db
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: 'In the 14 days after install, tasks that ask to render or re-render a real product photo need fewer user correction turns than the 2026-10-16 baseline of 8 follow-ups, and none of the corrections cite a defect type the checklist covers: altered product, props merged into the design, unclear product nature, illogical physics, unclean background, or unrequested hands or people.'
+    window_days: 14
+  needs_review: false
+  rationale: 'On 2026-10-16 the user asked for catalog product photos of a real rose-water spray, and the session needed 8 follow-up turns covering 6 distinct defect types: the product''s nature was not visible until the user demanded visible roses (message:e792cc74-6ac6-409f-b3d6-365a9e47b251); decorative roses were merged into the bottle design like a label until the user insisted the bottle stay original with roses as props (message:24dcf87b-d987-4318-818f-6df7c1875677; message:assistant-msg-547bc32a-1707-47a4-a2dc-8c31ecbe5713); the setting missed until the user asked for studio instead of forest (message:346343b6-0920-4c45-9462-aef8c4b26562); studio equipment was visible in the background (message:assistant-msg-f1c42029-34eb-4684-a0b7-bab2c8399850); spray mist was shown with the cap on, which the user flagged as illogical (message:99ab2654-fee5-430d-9ec4-3bd9ecbbc7ed; message:assistant-msg-76b0c324-d85f-45df-8206-39afb3d862db); and an unrequested hand had to be removed (message:5dcc26f5-af94-4a2a-8f56-244de573cf27). The agent spotted each defect only after presenting the render, so every fix cost a user turn. A reusable lock-the-product plus inspect-before-sending method addresses the mechanism directly, and a catalog search found no existing skill teaching generation constraints for product renders. Deterministic handoff-suppression candidates were rejected (zero recurring, validation, or replay failures across objectives), and the 32 cron_worker ''finished with status running'' records contradict the scheduler ledger''s 0 failed cron runs, indicating a status-reporting artifact rather than skill-fixable behavior.'
+  review_after: 2026-10-30T18:34:05.019046+00:00
+  reviewed_at: 2026-10-16T18:34:05.019046+00:00
+  run_id: sirun_77249ebc70124b419b42492fcb88c682

@@ -1,0 +1,20 @@
+name: trading_level_verification
+title: Verify trading levels before presenting a plan
+description: Verify support, resistance, moving averages and invalidation levels from fresh candle data before presenting any crypto or market trading analysis or plan.
+category: Finance
+include_in_prompt: true
+skill_improvement:
+  managed: true
+  status: active
+  evidence_handles:
+  - message:assistant-msg-01a2600b-d30372ad898c6bc92f61d50d
+  - cron:btc-setup-a-recheck-1845:b2058d14-5ac3-4b47-bc12-e5ce1dc13950
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: In 14 days after install, every trading analysis or plan states levels recomputed or verified from fresh candle data with source and snapshot date, no level is later corrected as stale or already breached, and no interim answer presents an unverified remembered level as current.
+    window_days: 14
+  needs_review: false
+  rationale: On 2026-12-10 the assistant first presented SOL $60.13 as 200 day low support and EMA50 near $83, then corrected itself in message:assistant-msg-01a2600b-d30372ad898c6bc92f61d50d after delegated verification found $60.13 was not the 200 day low (true low $52.00, already breached intraday 7 to 9 Dec) and EMA50 was near $77, with $83 a stale 3 Dec snapshot. Trading analysis is recurring scheduled work here, shown by cron run b2058d14-5ac3-4b47-bc12-e5ce1dc13950 for btc-setup-a-recheck-1845, and skill_search found no existing trading or level verification skill. The mechanism is presenting remembered derived levels before verification returns, so a narrow skill requiring fresh candle recomputation, breach checks, snapshot dating and holding interim numbers addresses it directly without hard coding any pair or level. Deterministic repeated handoff suppression candidates were rejected as background loop cadence with zero recurring, validation or replay failures and no skill fixable mechanism, cron runs show 0 failures, and the bare exec, edit and read tool failures carry no error detail grounding an instruction fix.
+  review_after: 2026-12-25T06:58:44.674752+00:00
+  reviewed_at: 2026-12-11T06:58:44.674752+00:00
+  run_id: sirun_46261e988f7a49269d77cf79f6b933b2

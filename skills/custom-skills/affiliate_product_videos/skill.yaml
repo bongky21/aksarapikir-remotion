@@ -1,0 +1,24 @@
+name: affiliate_product_videos
+title: Affiliate product videos
+description: Produce affiliate and product videos that keep the locked character and the real product identical, and keep expiring voucher prices out of the video, title and cover.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: In 14 days after install, affiliate or product videos draw no user correction about locked character drift or a stale voucher price in the video, title or cover, and no video is presented with a known defect left uncorrected.
+    window_days: 14
+  rationale: 'The 2026-11-23 shampoo affiliate video shipped with Blazer B hair loose in 2 shots instead of the locked low ponytail, and with the voucher price Rp59.780 baked into the title and cover while the 2% discount expired around 11:33 WIB the same day. The agent disclosed both at delivery instead of fixing them, and advised fixing the caption only, which cannot fix a price baked into a title or cover. The remainder of fb_pro_book_videos SKILL.md (read in full across lines 1-694) contains the character lock, verify-and-disclose wording and packaging rules but no fix-before-delivery rule and no expiring-price rule, and product_photo_rendering has the fix-before-presenting rule only for still renders. A new narrow skill for affiliate and product videos adds the missing gate without rewriting the 694-line fb_pro skill. Deterministic handoff-suppression candidates and the 50 bare tool failures were rejected as before: zero recurring, validation or replay failures, and no error detail grounding an instruction fix.'
+  evidence_handles:
+  - message:aa51312e-c0dd-4a81-b134-8c56f829c9e0
+  - message:3d502c9d-3c97-415e-acfe-9c0fdd2e8b38
+  - message:assistant-msg-5133b0a8-6ec5-457e-a9fa-eb8963c0196f
+  - message:assistant-msg-5275138e-71ad-48ab-9fcc-6b5a0ae9ba67
+  - message:assistant-msg-d176499d-a577-49a7-a82b-877e45897aec
+  - message:assistant-msg-d2fcb3c2-5cb1-c91b-5bd4-9ee45f42ae31
+  needs_review: false
+  review_after: 2026-12-07T07:01:12.258748+00:00
+  reviewed_at: 2026-11-23T07:01:12.258748+00:00
+  run_id: sirun_f652d582c17241b3a30f83835135e4ed

@@ -1,0 +1,26 @@
+name: fb_pro_book_videos
+title: FB Pro book videos
+description: Produce complete FB Pro videos in the Remotion asli format, at least one minute long, with captions synced to real word timestamps, using the locked character and a matching voice.
+category: Creation
+include_in_prompt: false
+skill_improvement:
+  managed: true
+  status: active
+  needs_review: false
+  measurement:
+    proxy_metric_id: objective_success_rate
+    success_criterion: In 14 days after install, every final FB Pro video uses a female voice matching the locked female character, uses the locked character for new visuals, and draws no correction about voice, character, or a stale element in an updated package file.
+    window_days: 14
+  rationale: 'On 2026-11-05 the user corrected the voice and character used for her videos: the FB Pro videos so far used male default voices while the character is female, so she asked for female voice samples and leaned toward sample 2 with no standard voice locked yet; the same day she retired the old UGC character and locked Blazer B as the replacement, yet episode 1 and 2 covers were delivered using the retired face, and a launch kit caption still said hijab after the agent claimed the file was updated. The installed fb_pro_book_videos skill checks voiceover only generically and never states the voice must match the character, new visuals must use the locked character, or an edited file must be re-read before claiming it updated, so a fresh session would repeat the male default and the retired face. The update adds those checks without hard-coding the character or voice choice, which the user has not locked yet. Deterministic handoff-suppression candidates were rejected as healthy background-loop operation, the memory and relationships recurring failures carry no detail or transcript to ground a fix, and the 22 tool failures in the window carry no error detail pointing to an instruction fix.'
+  evidence_handles:
+  - message:038946cf-781f-4e6c-91e7-274782e7c2e6
+  - message:19e46b94-1180-48db-93b3-fb42fb1b62e5
+  - message:8af2b701-9638-448b-bfe7-38218ac4092d
+  - message:75d5179c-eba6-4c46-b017-40225720ee9d
+  - message:a8b060d4-8669-4265-8756-3928fb58ef00
+  - message:assistant-msg-d467b8f8-868c-7ad7-b3b6-8aa6e5050a58
+  - message:assistant-msg-0acf5a21-99a5-6903-31da-cc0e5600ad54
+  - message:ee87fa5d-df06-4189-af22-c4a090d56af6
+  review_after: 2026-11-20T06:59:59.334741+00:00
+  reviewed_at: 2026-11-06T06:59:59.334741+00:00
+  run_id: sirun_26781490aee645e3a7df530131f736c7
