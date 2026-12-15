@@ -1,0 +1,8 @@
+node_modules/
+out/
+coldframe-bundle/
+coldframe-out/
+final/
+parts/
+.DS_Store
+*.log
