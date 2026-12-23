@@ -28,6 +28,7 @@ import {NanasKaleng, NANASKALENG_FRAMES} from './NanasKaleng';
 import {ScoutMindset} from './ScoutMindset';
 import {Rupiah} from './Rupiah';
 import {DieWithZero} from './DieWithZero';
+import {Demo} from './Demo3DCloud';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -252,6 +253,14 @@ export const RemotionRoot: React.FC = () => {
         id="DieWithZero"
         component={DieWithZero}
         durationInFrames={4896}
+        fps={30}
+        width={1152}
+        height={2048}
+      />
+      <Composition
+        id="Demo3DCloud"
+        component={Demo}
+        durationInFrames={90}
         fps={30}
         width={1152}
         height={2048}
