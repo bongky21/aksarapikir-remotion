@@ -29,6 +29,7 @@ import {ScoutMindset} from './ScoutMindset';
 import {Rupiah} from './Rupiah';
 import {DieWithZero} from './DieWithZero';
 import {Demo} from './Demo3DCloud';
+import {Video as ThinkingInBetsVideo} from './ThinkingInBets';
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -253,6 +254,14 @@ export const RemotionRoot: React.FC = () => {
         id="DieWithZero"
         component={DieWithZero}
         durationInFrames={4896}
+        fps={30}
+        width={1152}
+        height={2048}
+      />
+      <Composition
+        id="ThinkingInBets"
+        component={ThinkingInBetsVideo}
+        durationInFrames={3893}
         fps={30}
         width={1152}
         height={2048}

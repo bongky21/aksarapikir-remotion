@@ -1,10 +1,10 @@
 {
   "enabled": true,
-  "composition": "Demo3DCloud",
-  "chunks": 3,
+  "composition": "ThinkingInBets",
+  "chunks": 20,
   "minFramesPerChunk": 30,
   "gl": "swangle",
   "frameTimeout": 120000,
   "chunkTimeout": 60,
-  "outputName": "demo-3d-cloud-test.mp4"
+  "outputName": "thinking-in-bets-silent.mp4"
 }
